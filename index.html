@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Next-Generation AI Face Mask Compliance Screening Kiosk powered by MobileNetV2 deep learning and real-time computer vision." />
+  <title>Face Mask Detection — AI Vision Kiosk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #F3F5F4;
+      --bg-surface: #FFFFFF;
+      --bg-surface-secondary: #EEF1EF;
+      --bg-viewport: #E2E7E4;
+      --border-color: #DEE3E0;
+      --border-focus: #16211D;
+      --text-main: #16211D;
+      --text-muted: #5C6B66;
+      --text-dim: #8A968F;
+      --accent-primary: #16211D;
+      --accent-primary-hover: #2B3A33;
+      --accent-active: #1F6FEB;
+      --color-mask: #0E8F5F;
+      --color-mask-bg: #E5F5EE;
+      --color-nomask: #C4351C;
+      --color-nomask-bg: #FBEAE6;
+      --color-uncertain: #6B4FBB;
+      --color-uncertain-bg: #EFEAFA;
+      --hud-glow: rgba(14, 143, 95, 0.4);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    [data-theme="dark"] {
+      --bg-base: #0D1117;
+      --bg-surface: #161B22;
+      --bg-surface-secondary: #21262D;
+      --bg-viewport: #03070C;
+      --border-color: #30363D;
+      --border-focus: #58A6FF;
+      --text-main: #F0F6FC;
+      --text-muted: #8B949E;
+      --text-dim: #6E7681;
+      --accent-primary: #238636;
+      --accent-primary-hover: #2EA043;
+      --accent-active: #58A6FF;
+      --color-mask: #3FB950;
+      --color-mask-bg: rgba(63, 185, 80, 0.15);
+      --color-nomask: #F85149;
+      --color-nomask-bg: rgba(248, 81, 73, 0.15);
+      --color-uncertain: #A371F7;
+      --color-uncertain-bg: rgba(163, 113, 247, 0.15);
+      --hud-glow: rgba(63, 185, 80, 0.6);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      padding: 36px 24px 72px;
+    }
+
+    .header-tag {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11.5px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 34px;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-surface);
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      display: inline-block;
+    }
+
+    .dot.live {
+      background: var(--color-mask);
+      box-shadow: 0 0 10px var(--color-mask);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.15); }
+    }
+
+    .fmd-btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-focus);
+      background: transparent;
+      color: var(--text-main);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .fmd-btn:hover:not(:disabled) {
+      background: var(--accent-primary);
+      color: #FFFFFF;
+      border-color: var(--accent-primary);
+      transform: translateY(-1px);
+    }
+
+    .fmd-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .fmd-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .fmd-btn-primary {
+      background: var(--accent-primary);
+      color: #FFFFFF;
+      border-color: var(--accent-primary);
+    }
+
+    .fmd-btn-primary:hover:not(:disabled) {
+      background: var(--accent-primary-hover);
+      border-color: var(--accent-primary-hover);
+    }
+
+    .fmd-btn-active {
+      background: var(--accent-active) !important;
+      border-color: var(--accent-active) !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 0 14px rgba(31, 111, 235, 0.4);
+    }
+
+    .fmd-icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-color);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 15px;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+
+    .fmd-icon-btn:hover {
+      border-color: var(--border-focus);
+      color: var(--text-main);
+      transform: rotate(15deg);
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::after {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+      background: transparent;
+    }
+
+    .stat-card.cleared::after { background: var(--color-mask); }
+    .stat-card.flagged::after { background: var(--color-nomask); }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+
+    .stat-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 26px;
+      color: var(--text-main);
+    }
+
+    /* Progress bar */
+    .compliance-bar-wrap {
+      width: 100%;
+      height: 4px;
+      background: var(--bg-surface-secondary);
+      border-radius: 999px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .compliance-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--color-nomask), var(--color-mask));
+      transition: width 0.4s ease;
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 860px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* Viewport Frame */
+    .viewport-box {
+      position: relative;
+      background: var(--bg-viewport);
+      border-radius: 24px;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-md);
+    }
+
+    .viewport-box.dragover {
+      border: 2px dashed var(--accent-active);
+      background: var(--bg-surface-secondary);
+    }
+
+    #videoElement {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: none;
+    }
+
+    #stillImage {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    #overlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* HUD Badges */
+    .hud-overlay {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-badge {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #00FF66;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-badge.latency { color: #58A6FF; }
+
+    /* Laser Scanner Animation */
+    .scanner-laser {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--color-mask), #FFFFFF, var(--color-mask), transparent);
+      box-shadow: 0 0 12px var(--color-mask);
+      top: 0;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    .scanner-laser.active {
+      opacity: 1;
+      animation: scanSweep 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes scanSweep {
+      0% { top: 5%; }
+      100% { top: 95%; }
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 20px;
+    }
+
+    .empty-ring {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 2px dashed var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .alert-flash {
+      position: absolute;
+      inset: 0;
+      background: rgba(196, 53, 28, 0.35);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .alert-flash.active { opacity: 1; }
+
+    .controls-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* Interactive Sample Gallery */
+    .samples-card {
+      margin-top: 14px;
+      padding: 16px 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .samples-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 500px) {
+      .samples-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .sample-btn {
+      background: var(--bg-surface-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .sample-btn:hover {
+      border-color: var(--border-focus);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sample-img-thumb {
+      width: 100%;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: var(--bg-viewport);
+    }
+
+    .sample-btn-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    /* Right Column Result & Faces */
+    .side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .result-card {
+      background: var(--bg-surface-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.3s;
+    }
+
+    .result-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .result-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 26px;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .result-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      display: inline-block;
+    }
+
+    .result-detail {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Detected Faces Inspector Gallery */
+    .faces-inspector {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .faces-inspector-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .face-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      font-size: 12.5px;
+    }
+
+    .face-item-pill {
+      font-weight: 600;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    /* History Card */
+    .history-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 20px;
+      flex: 1;
+      min-height: 240px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .history-filter-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .filter-btn {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--accent-primary);
+      color: #FFFFFF;
+      border-color: var(--accent-primary);
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .text-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .text-btn.blue { color: var(--accent-active); }
+    .text-btn.red { color: var(--color-nomask); }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .history-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 12.5px;
+    }
+
+    .history-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    /* Settings & Modals */
+    .settings-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 22px;
+      margin-bottom: 24px;
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .settings-panel.open { display: grid; }
+
+    @media (max-width: 650px) {
+      .settings-panel.open { grid-template-columns: 1fr; }
+    }
+
+    .slider {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 5px; border-radius: 999px;
+      background: var(--border-color); outline: none; margin: 10px 0 6px;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--accent-primary); cursor: pointer;
+    }
+
+    .switch {
+      width: 38px; height: 22px; border-radius: 999px; position: relative;
+      background: var(--border-color); cursor: pointer; transition: background 0.15s ease; border: none; flex-shrink: 0;
+    }
+
+    .switch.on { background: var(--color-mask); }
+
+    .switch-knob {
+      position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+      border-radius: 50%; background: #FFFFFF; transition: transform 0.15s ease;
+    }
+
+    .switch.on .switch-knob { transform: translateX(16px); }
+
+    /* Shortcuts modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 24px;
+      padding: 28px;
+      max-width: 440px;
+      width: 90%;
+      box-shadow: var(--shadow-md);
+    }
+
+    .kbd-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 13px;
+    }
+
+    kbd {
+      background: var(--bg-surface-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-tag">Screening Kiosk · Public Safety Vision AI · MobileNetV2</div>
+    <div class="header-row">
+      <h1>Face Mask Detection</h1>
+      <div class="header-actions">
+        <div class="status-badge" role="status" aria-live="polite">
+          <span class="dot" id="cameraDot" aria-hidden="true"></span>
+          <span id="cameraStatusText">Camera off</span>
+        </div>
+        <button class="fmd-icon-btn" id="themeToggleBtn" title="Toggle Dark/Light Mode" aria-label="Toggle theme">🌓</button>
+        <button class="fmd-icon-btn" id="shortcutsBtn" title="Keyboard Shortcuts (?)" aria-label="Shortcuts">⌨</button>
+        <button class="fmd-icon-btn" id="toggleSettingsBtn" title="Settings" aria-label="Settings">⚙</button>
+      </div>
+    </div>
+
+    <!-- Settings panel -->
+    <div class="settings-panel" id="settingsPanel">
+      <div>
+        <div style="display: flex; justify-content: space-between;">
+          <span style="font-size: 13px; font-weight: 600;">Confidence Threshold</span>
+          <span id="thresholdDisplay" style="font-size: 13px; color: var(--text-muted);">65%</span>
+        </div>
+        <input type="range" min="0.5" max="0.95" step="0.05" value="0.65" class="slider" id="thresholdSlider">
+        <div style="font-size: 11.5px; color: var(--text-dim);">Detections below this are flagged as uncertain.</div>
+      </div>
+      <div>
+        <div style="display: flex; justify-content: space-between;">
+          <span style="font-size: 13px; font-weight: 600;">Live Monitoring Rate</span>
+          <span id="intervalDisplay" style="font-size: 13px; color: var(--text-muted);">2s</span>
+        </div>
+        <input type="range" min="1" max="10" step="1" value="2" class="slider" id="intervalSlider">
+        <div style="font-size: 11.5px; color: var(--text-dim);">Interval between continuous automated scans.</div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div>
+          <div style="font-size: 13px; font-weight: 600;">Audio Alert</div>
+          <div style="font-size: 11.5px; color: var(--text-dim);">Sound when a violation is detected</div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button class="text-btn blue" id="testSoundBtn">Test</button>
+          <button class="switch on" id="soundSwitch"><span class="switch-knob"></span></button>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div>
+          <div style="font-size: 13px; font-weight: 600;">Live Continuous Scan</div>
+          <div style="font-size: 11.5px; color: var(--text-dim);" id="liveMonitoringDesc">Arm camera first</div>
+        </div>
+        <button class="switch" id="autoScanSwitch" disabled><span class="switch-knob"></span></button>
+      </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Scans</div>
+        <div class="stat-val" id="statTotal">0</div>
+      </div>
+      <div class="stat-card cleared">
+        <div class="stat-label">Cleared (Mask)</div>
+        <div class="stat-val" id="statCleared" style="color: var(--color-mask);">0</div>
+      </div>
+      <div class="stat-card flagged">
+        <div class="stat-label">Flagged (No Mask)</div>
+        <div class="stat-val" id="statFlagged" style="color: var(--color-nomask);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Compliance Rate</div>
+        <div class="stat-val" id="statRate">—</div>
+        <div class="compliance-bar-wrap">
+          <div class="compliance-bar-fill" id="complianceBar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main View -->
+    <div class="main-grid">
+      <div>
+        <div class="viewport-box" id="viewportBox">
+          <!-- Real-Time HUD Badges -->
+          <div class="hud-overlay">
+            <span class="hud-badge" id="fpsBadge">FPS: 0.0</span>
+            <span class="hud-badge latency" id="latencyBadge">Latency: —</span>
+          </div>
+
+          <!-- Laser Scanner Line -->
+          <div class="scanner-laser" id="scannerLaser"></div>
+
+          <div class="empty-state" id="emptyState">
+            <div class="empty-ring">📷</div>
+            <span style="font-size: 14px; font-weight: 600; color: var(--text-main);">Camera Standby</span>
+            <span style="font-size: 12px;">Arm camera, drag & drop a photo, or choose a sample</span>
+          </div>
+
+          <video id="videoElement" autoplay playsinline muted></video>
+          <img id="stillImage" alt="Uploaded Preview">
+          <canvas id="overlayCanvas"></canvas>
+          <div class="alert-flash" id="alertFlash"></div>
+        </div>
+
+        <div class="controls-row">
+          <button class="fmd-btn" id="armBtn">📷 Arm Camera</button>
+          <button class="fmd-btn fmd-btn-primary" id="scanBtn" disabled>🔍 Run Scan</button>
+          <button class="fmd-btn" id="autoScanBtn" disabled>⚡ Live Mode Off</button>
+          <button class="fmd-btn" id="uploadBtn">📁 Upload</button>
+          <button class="fmd-btn" id="snapshotBtn" disabled title="Download Evidence Screenshot">📸 Snapshot</button>
+          <input type="file" id="fileInput" accept="image/*" style="display: none;">
+        </div>
+
+        <!-- Interactive Benchmark Samples Gallery -->
+        <div class="samples-card">
+          <div class="samples-title">
+            <span>1-Click Test Samples</span>
+            <span style="font-size: 10.5px; color: var(--text-dim);">Instant Verification</span>
+          </div>
+          <div class="samples-grid">
+            <button class="sample-btn" onclick="loadSample('/dataset/with_mask/with_mask_1.jpg')">
+              <img class="sample-img-thumb" src="/dataset/with_mask/with_mask_1.jpg" alt="Mask #1" onerror="this.style.display='none'">
+              <span class="sample-btn-label">😷 Mask #1</span>
+            </button>
+            <button class="sample-btn" onclick="loadSample('/dataset/with_mask/with_mask_1000.jpg')">
+              <img class="sample-img-thumb" src="/dataset/with_mask/with_mask_1000.jpg" alt="Mask #2" onerror="this.style.display='none'">
+              <span class="sample-btn-label">😷 Mask #2</span>
+            </button>
+            <button class="sample-btn" onclick="loadSample('/dataset/without_mask/without_mask_1.jpg')">
+              <img class="sample-img-thumb" src="/dataset/without_mask/without_mask_1.jpg" alt="No Mask #1" onerror="this.style.display='none'">
+              <span class="sample-btn-label">👤 No Mask #1</span>
+            </button>
+            <button class="sample-btn" onclick="loadSample('/dataset/without_mask/without_mask_10.jpg')">
+              <img class="sample-img-thumb" src="/dataset/without_mask/without_mask_10.jpg" alt="No Mask #2" onerror="this.style.display='none'">
+              <span class="sample-btn-label">👤 No Mask #2</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="errorMsg" style="margin-top: 10px; font-size: 13px; color: var(--color-nomask); display: none;"></div>
+      </div>
+
+      <!-- Right Column -->
+      <div class="side-col">
+        <div class="result-card" id="resultCard" role="alert" aria-live="assertive">
+          <div class="result-tag">AI Classification</div>
+          <div class="result-title" id="resultTitle">
+            <span class="result-indicator" id="resultIndicator"></span>
+            <span id="resultLabel">Standby</span>
+          </div>
+          <div class="result-detail" id="resultDetail">Arm the camera or load an image to begin real-time face mask analysis.</div>
+
+          <!-- Detected Faces Inspector -->
+          <div class="faces-inspector" id="facesInspector">
+            <div class="faces-inspector-title">Detected Subjects</div>
+            <div id="facesInspectorList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+          </div>
+        </div>
+
+        <!-- History Card with Filters -->
+        <div class="history-card">
+          <div class="history-header">
+            <div class="history-filter-group">
+              <button class="filter-btn active" data-filter="ALL">All</button>
+              <button class="filter-btn" data-filter="MASK">Mask</button>
+              <button class="filter-btn" data-filter="NO_MASK">No Mask</button>
+              <button class="filter-btn" data-filter="INCORRECT_MASK">Improper</button>
+            </div>
+            <div class="history-actions">
+              <button class="text-btn blue" id="exportBtn" style="display: none;">CSV</button>
+              <button class="text-btn red" id="clearBtn" style="display: none;">Clear</button>
+            </div>
+          </div>
+          <div class="history-list" id="historyList">
+            <div style="font-size: 13px; color: var(--text-dim);">No scans recorded yet this session.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div class="modal-overlay" id="shortcutsModal">
+    <div class="modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3 style="font-family: 'Space Grotesk', sans-serif;">Keyboard Shortcuts</h3>
+        <button class="text-btn red" id="closeModalBtn">✕ Close</button>
+      </div>
+      <div class="kbd-row"><span>Run Scan</span><kbd>Space</kbd></div>
+      <div class="kbd-row"><span>Arm / Disarm Camera</span><kbd>C</kbd></div>
+      <div class="kbd-row"><span>Toggle Live Monitoring</span><kbd>L</kbd></div>
+      <div class="kbd-row"><span>Upload Image</span><kbd>U</kbd></div>
+      <div class="kbd-row"><span>Save Snapshot PNG</span><kbd>S</kbd></div>
+      <div class="kbd-row"><span>Toggle Dark/Light Mode</span><kbd>D</kbd></div>
+      <div class="kbd-row"><span>Toggle Settings</span><kbd>O</kbd></div>
+      <div class="kbd-row"><span>Help Modal</span><kbd>?</kbd></div>
+    </div>
+  </div>
+
+  <script>
+    const STATUS_META = {
+      IDLE: { label: "Ready", color: "var(--text-muted)", bg: "var(--bg-surface-secondary)" },
+      SCANNING: { label: "Analyzing…", color: "var(--accent-active)", bg: "var(--bg-surface-secondary)" },
+      MASK: { label: "Cleared", color: "var(--color-mask)", bg: "var(--color-mask-bg)" },
+      NO_MASK: { label: "Violation", color: "var(--color-nomask)", bg: "var(--color-nomask-bg)" },
+      INCORRECT_MASK: { label: "Improper Mask", color: "#FF9100", bg: "rgba(255, 145, 0, 0.15)" },
+      UNCERTAIN: { label: "Unclear", color: "var(--color-uncertain)", bg: "var(--color-uncertain-bg)" },
+      NO_FACE: { label: "No Subject", color: "var(--text-dim)", bg: "var(--bg-surface-secondary)" },
+      ERROR: { label: "Fault", color: "var(--color-nomask)", bg: "var(--color-nomask-bg)" }
+    };
+
+    // State
+    let stream = null;
+    let armed = false;
+    let autoScan = false;
+    let autoScanTimer = null;
+    let stillDataUrl = null;
+    let soundEnabled = true;
+    let confidenceThreshold = 0.65;
+    let scanInterval = 2;
+    let scanHistory = [];
+    let isScanning = false;
+    let currentFilter = "ALL";
+    let lastFaces = [];
+    let fpsCounter = 0;
+    let fpsTimer = performance.now();
+    let consecutiveErrors = 0;
+    const MAX_BACKOFF_MS = 30000;
+
+    // Elements
+    const video = document.getElementById("videoElement");
+    const stillImg = document.getElementById("stillImage");
+    const canvas = document.getElementById("overlayCanvas");
+    const ctx = canvas.getContext("2d");
+    const emptyState = document.getElementById("emptyState");
+    const viewportBox = document.getElementById("viewportBox");
+    const scannerLaser = document.getElementById("scannerLaser");
+    const fpsBadge = document.getElementById("fpsBadge");
+    const latencyBadge = document.getElementById("latencyBadge");
+
+    const armBtn = document.getElementById("armBtn");
+    const scanBtn = document.getElementById("scanBtn");
+    const autoScanBtn = document.getElementById("autoScanBtn");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const snapshotBtn = document.getElementById("snapshotBtn");
+    const fileInput = document.getElementById("fileInput");
+    const cameraDot = document.getElementById("cameraDot");
+    const cameraStatusText = document.getElementById("cameraStatusText");
+    const alertFlash = document.getElementById("alertFlash");
+    const errorMsg = document.getElementById("errorMsg");
+
+    const resultCard = document.getElementById("resultCard");
+    const resultIndicator = document.getElementById("resultIndicator");
+    const resultLabel = document.getElementById("resultLabel");
+    const resultDetail = document.getElementById("resultDetail");
+    const facesInspector = document.getElementById("facesInspector");
+    const facesInspectorList = document.getElementById("facesInspectorList");
+
+    const statTotal = document.getElementById("statTotal");
+    const statCleared = document.getElementById("statCleared");
+    const statFlagged = document.getElementById("statFlagged");
+    const statRate = document.getElementById("statRate");
+    const complianceBar = document.getElementById("complianceBar");
+
+    const historyList = document.getElementById("historyList");
+    const exportBtn = document.getElementById("exportBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const settingsPanel = document.getElementById("settingsPanel");
+    const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const shortcutsBtn = document.getElementById("shortcutsBtn");
+    const shortcutsModal = document.getElementById("shortcutsModal");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+
+    const thresholdSlider = document.getElementById("thresholdSlider");
+    const thresholdDisplay = document.getElementById("thresholdDisplay");
+    const intervalSlider = document.getElementById("intervalSlider");
+    const intervalDisplay = document.getElementById("intervalDisplay");
+    const soundSwitch = document.getElementById("soundSwitch");
+    const testSoundBtn = document.getElementById("testSoundBtn");
+    const autoScanSwitch = document.getElementById("autoScanSwitch");
+    const liveMonitoringDesc = document.getElementById("liveMonitoringDesc");
+
+    // Theme Switcher
+    function initTheme() {
+      const saved = localStorage.getItem("fmd_theme") || "light";
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+    initTheme();
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute("data-theme");
+      const next = cur === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("fmd_theme", next);
+    }
+    themeToggleBtn.onclick = toggleTheme;
+
+    // Shortcuts Modal
+    shortcutsBtn.onclick = () => shortcutsModal.classList.add("open");
+    closeModalBtn.onclick = () => shortcutsModal.classList.remove("open");
+    shortcutsModal.onclick = (e) => { if (e.target === shortcutsModal) shortcutsModal.classList.remove("open"); };
+
+    // Synthesized Audio Feedback
+    function playBeep(type = "alert") {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        const now = audioCtx.currentTime;
+
+        if (type === "alert") {
+          [0, 0.15].forEach(offset => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(880, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(440, now + offset + 0.12);
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + offset + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.13);
+          });
+        } else if (type === "chime") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.31);
+        }
+        setTimeout(() => audioCtx.close(), 600);
+      } catch (e) {}
+    }
+
+    testSoundBtn.onclick = () => playBeep("alert");
+
+    // Settings
+    toggleSettingsBtn.onclick = () => settingsPanel.classList.toggle("open");
+    thresholdSlider.oninput = (e) => {
+      confidenceThreshold = parseFloat(e.target.value);
+      thresholdDisplay.textContent = Math.round(confidenceThreshold * 100) + "%";
+    };
+    intervalSlider.oninput = (e) => {
+      scanInterval = parseInt(e.target.value);
+      intervalDisplay.textContent = scanInterval + "s";
+      if (autoScan) restartAutoScan();
+    };
+    soundSwitch.onclick = () => {
+      soundEnabled = !soundEnabled;
+      soundSwitch.classList.toggle("on", soundEnabled);
+    };
+
+    // FPS Loop
+    function updateFps() {
+      if (armed && video.readyState >= 2) {
+        fpsCounter++;
+        const now = performance.now();
+        if (now - fpsTimer >= 1000) {
+          const fps = ((fpsCounter * 1000) / (now - fpsTimer)).toFixed(1);
+          fpsBadge.textContent = `FPS: ${fps}`;
+          fpsCounter = 0;
+          fpsTimer = now;
+        }
+      }
+      requestAnimationFrame(updateFps);
+    }
+    requestAnimationFrame(updateFps);
+
+    // Camera control
+    async function armCamera() {
+      errorMsg.style.display = "none";
+      stillDataUrl = null;
+      stillImg.style.display = "none";
+      clearCanvas();
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+          audio: false
+        });
+        video.srcObject = stream;
+        video.style.display = "block";
+        emptyState.style.display = "none";
+        armed = true;
+
+        armBtn.textContent = "⏹ Turn Off";
+        scanBtn.disabled = false;
+        autoScanBtn.disabled = false;
+        autoScanSwitch.disabled = false;
+        snapshotBtn.disabled = false;
+        liveMonitoringDesc.textContent = "Scans automatically while live";
+        cameraDot.classList.add("live");
+        cameraStatusText.textContent = "Camera live";
+
+        updateResult("IDLE", "Camera active. Face the screen and click 'Run Scan' (or Space).");
+      } catch (err) {
+        errorMsg.textContent = "Camera access denied or unavailable: " + err.message;
+        errorMsg.style.display = "block";
+      }
+    }
+
+    function disarmCamera() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      armed = false;
+      stopAutoScan();
+      video.style.display = "none";
+      stillImg.style.display = "none";
+      emptyState.style.display = "flex";
+      clearCanvas();
+      fpsBadge.textContent = "FPS: 0.0";
+
+      armBtn.textContent = "📷 Arm Camera";
+      scanBtn.disabled = !stillDataUrl;
+      autoScanBtn.disabled = true;
+      autoScanSwitch.disabled = true;
+      snapshotBtn.disabled = !stillDataUrl;
+      liveMonitoringDesc.textContent = "Arm camera first";
+      cameraDot.classList.remove("live");
+      cameraStatusText.textContent = "Camera off";
+
+      updateResult("IDLE", "Camera turned off.");
+    }
+
+    armBtn.onclick = () => armed ? disarmCamera() : armCamera();
+
+    // Drag & Drop
+    viewportBox.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      viewportBox.classList.add("dragover");
+    });
+    viewportBox.addEventListener("dragleave", () => viewportBox.classList.remove("dragover"));
+    viewportBox.addEventListener("drop", (e) => {
+      e.preventDefault();
+      viewportBox.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Upload
+    uploadBtn.onclick = () => fileInput.click();
+    fileInput.onchange = (e) => {
+      if (e.target.files[0]) handleImageFile(e.target.files[0]);
+    };
+
+    function handleImageFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        disarmCamera();
+        stillDataUrl = reader.result;
+        stillImg.src = stillDataUrl;
+        stillImg.style.display = "block";
+        emptyState.style.display = "none";
+        scanBtn.disabled = false;
+        snapshotBtn.disabled = false;
+        updateResult("IDLE", "Photo loaded. Running scan…");
+        setTimeout(runScan, 100);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Load sample
+    window.loadSample = async function(url) {
+      disarmCamera();
+      errorMsg.style.display = "none";
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Failed to fetch benchmark sample");
+        const blob = await res.blob();
+        handleImageFile(blob);
+      } catch (err) {
+        errorMsg.textContent = "Error loading sample: " + err.message;
+        errorMsg.style.display = "block";
+      }
+    };
+
+    // Auto-scan
+    function startAutoScan() {
+      if (!armed) return;
+      autoScan = true;
+      autoScanBtn.classList.add("fmd-btn-active");
+      autoScanBtn.textContent = "⚡ Live Mode On";
+      autoScanSwitch.classList.add("on");
+      scannerLaser.classList.add("active");
+      autoScanTimer = setInterval(runScan, scanInterval * 1000);
+    }
+
+    function stopAutoScan() {
+      autoScan = false;
+      autoScanBtn.classList.remove("fmd-btn-active");
+      autoScanBtn.textContent = "⚡ Live Mode Off";
+      autoScanSwitch.classList.remove("on");
+      scannerLaser.classList.remove("active");
+      if (autoScanTimer) {
+        clearInterval(autoScanTimer);
+        autoScanTimer = null;
+      }
+    }
+
+    function restartAutoScan() {
+      stopAutoScan();
+      startAutoScan();
+    }
+
+    autoScanBtn.onclick = () => autoScan ? stopAutoScan() : startAutoScan();
+    autoScanSwitch.onclick = () => autoScan ? stopAutoScan() : startAutoScan();
+
+    // Capture Frame
+    function captureFrameBlob() {
+      if (stillDataUrl) {
+        return fetch(stillDataUrl).then(r => r.blob());
+      }
+      if (!video || video.videoWidth === 0) return null;
+      const c = document.createElement("canvas");
+      c.width = video.videoWidth;
+      c.height = video.videoHeight;
+      const cCtx = c.getContext("2d");
+      cCtx.translate(c.width, 0);
+      cCtx.scale(-1, 1);
+      cCtx.drawImage(video, 0, 0, c.width, c.height);
+      return new Promise(resolve => c.toBlob(resolve, "image/jpeg", 0.9));
+    }
+
+    // Run Scan
+    async function runScan() {
+      if (isScanning) return;
+      const blob = await captureFrameBlob();
+      if (!blob) return;
+
+      isScanning = true;
+      scanBtn.disabled = true;
+      scanBtn.textContent = "Scanning…";
+      scannerLaser.classList.add("active");
+      updateResult("SCANNING", "Running MobileNetV2 deep learning inference…");
+
+      const formData = new FormData();
+      formData.append("image", blob, "frame.jpg");
+      formData.append("confidence_threshold", String(confidenceThreshold));
+
+      const startTime = performance.now();
+
+      try {
+        const resp = await fetch("/predict", { method: "POST", body: formData });
+        if (!resp.ok) throw new Error("Server status " + resp.status);
+        const data = await resp.json();
+
+        const latency = Math.round(performance.now() - startTime);
+        latencyBadge.textContent = `Latency: ${latency}ms`;
+
+        const faces = data.faces || [];
+        const summary = data.summary || {};
+        const status = summary.status || (faces.length > 0 ? faces[0].status : "NO_FACE");
+
+        lastFaces = faces;
+        drawDetections(faces);
+        renderFacesInspector(faces);
+        updateResult(status, summary.detail || "Scan completed.");
+
+        if (status === "NO_MASK") {
+          triggerAlert();
+        } else if (status === "MASK") {
+          playBeep("chime");
+        }
+
+        addHistory(status, summary.detail, faces.length);
+        consecutiveErrors = 0;
+      } catch (err) {
+        consecutiveErrors++;
+        const backoff = Math.min(1000 * Math.pow(2, consecutiveErrors), MAX_BACKOFF_MS);
+        updateResult("ERROR", `Connection failed (retry in ${Math.round(backoff/1000)}s): ${err.message}`);
+        if (autoScan) {
+          stopAutoScan();
+          setTimeout(() => { startAutoScan(); }, backoff);
+        }
+      } finally {
+        isScanning = false;
+        if (!autoScan) scannerLaser.classList.remove("active");
+        scanBtn.disabled = !armed && !stillDataUrl;
+        scanBtn.textContent = "🔍 Run Scan";
+      }
+    }
+
+    scanBtn.onclick = runScan;
+
+    function triggerAlert() {
+      alertFlash.classList.add("active");
+      playBeep("alert");
+      setTimeout(() => alertFlash.classList.remove("active"), 600);
+    }
+
+    function clearCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    }
+
+    // Futuristic HUD Bounding Box Drawing
+    function drawDetections(faces) {
+      const dpr = window.devicePixelRatio || 1;
+      const cw = canvas.clientWidth;
+      const ch = canvas.clientHeight;
+      canvas.width = cw * dpr;
+      canvas.height = ch * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cw, ch);
+
+      faces.forEach(f => {
+        const box = f.box || {};
+        const isMask = f.status === "MASK";
+        const isNoMask = f.status === "NO_MASK";
+        const color = isMask ? "#0E8F5F" : (isNoMask ? "#C4351C" : "#6B4FBB");
+        const x = box.x * cw;
+        const y = box.y * ch;
+        const w = box.w * cw;
+        const h = box.h * ch;
+
+        // Bounding Box
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, w, h);
+
+        // Futuristic Corner Brackets
+        const cornerLen = Math.min(16, w * 0.25, h * 0.25);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        // Top-left
+        ctx.moveTo(x, y + cornerLen); ctx.lineTo(x, y); ctx.lineTo(x + cornerLen, y);
+        // Top-right
+        ctx.moveTo(x + w - cornerLen, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + cornerLen);
+        // Bottom-left
+        ctx.moveTo(x, y + h - cornerLen); ctx.lineTo(x, y + h); ctx.lineTo(x + cornerLen, y + h);
+        // Bottom-right
+        ctx.moveTo(x + w - cornerLen, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - cornerLen);
+        ctx.stroke();
+
+        // Label pill
+        const labelText = `${f.status === "MASK" ? "MASK" : (f.status === "NO_MASK" ? "NO MASK" : "UNCERTAIN")} ${Math.round((f.confidence || 0) * 100)}%`;
+        ctx.font = "bold 11.5px Inter, sans-serif";
+        const textMetrics = ctx.measureText(labelText);
+        const padX = 8, padY = 4;
+        const pillW = textMetrics.width + padX * 2;
+        const pillH = 20;
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x, Math.max(0, y - pillH - 4), pillW, pillH, 6);
+        ctx.fill();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(labelText, x + padX, Math.max(14, y - 8));
+      });
+    }
+
+    // Detected Faces Inspector
+    function renderFacesInspector(faces) {
+      if (!faces || faces.length === 0) {
+        facesInspector.style.display = "none";
+        return;
+      }
+
+      facesInspector.style.display = "flex";
+      facesInspectorList.innerHTML = faces.map((f, i) => {
+        const isMask = f.status === "MASK";
+        const isNoMask = f.status === "NO_MASK";
+        const color = isMask ? "var(--color-mask)" : (isNoMask ? "var(--color-nomask)" : "var(--color-uncertain)");
+        const bg = isMask ? "var(--color-mask-bg)" : (isNoMask ? "var(--color-nomask-bg)" : "var(--color-uncertain-bg)");
+        return `
+          <div class="face-item-row">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-weight: 600;">#${i + 1}</span>
+              <span style="color: var(--text-muted);">${f.detail || 'Detected Subject'}</span>
+            </div>
+            <span class="face-item-pill" style="background: ${bg}; color: ${color};">
+              ${f.status} (${Math.round((f.confidence || 0) * 100)}%)
+            </span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateResult(status, detail) {
+      const meta = STATUS_META[status] || STATUS_META.IDLE;
+      resultCard.style.background = meta.bg;
+      resultIndicator.style.background = meta.color;
+      resultLabel.style.color = meta.color;
+      resultLabel.textContent = meta.label;
+      resultDetail.textContent = detail;
+    }
+
+    // History & Stats
+    function addHistory(status, detail, faceCount) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour12: false });
+      scanHistory.unshift({
+        id: scanHistory.length + 1,
+        status,
+        detail,
+        faceCount,
+        time: timeStr,
+        timestamp: now.toISOString()
+      });
+
+      updateStats();
+      renderHistory();
+    }
+
+    function updateStats() {
+      const total = scanHistory.length;
+      const cleared = scanHistory.filter(s => s.status === "MASK").length;
+      const flagged = scanHistory.filter(s => s.status === "NO_MASK").length;
+      const rateNum = total > 0 ? Math.round((cleared / total) * 100) : 0;
+      const rateStr = total > 0 ? rateNum + "%" : "—";
+
+      statTotal.textContent = total;
+      statCleared.textContent = cleared;
+      statFlagged.textContent = flagged;
+      statRate.textContent = rateStr;
+      complianceBar.style.width = rateNum + "%";
+
+      exportBtn.style.display = total > 0 ? "inline" : "none";
+      clearBtn.style.display = total > 0 ? "inline" : "none";
+    }
+
+    // Filter History
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.getAttribute("data-filter");
+        renderHistory();
+      };
+    });
+
+    function renderHistory() {
+      let filtered = scanHistory;
+      if (currentFilter !== "ALL") {
+        filtered = scanHistory.filter(s => s.status === currentFilter);
+      }
+
+      if (filtered.length === 0) {
+        historyList.innerHTML = `<div style="font-size: 13px; color: var(--text-dim); padding: 8px 0;">No ${currentFilter === "ALL" ? "" : currentFilter.toLowerCase()} records found.</div>`;
+        return;
+      }
+
+      historyList.innerHTML = filtered.slice(0, 10).map(entry => {
+        const meta = STATUS_META[entry.status] || STATUS_META.IDLE;
+        return `
+          <div class="history-item">
+            <span class="history-dot" style="background: ${meta.color};"></span>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="font-weight: 600; color: ${meta.color};">${meta.label}</span>
+                <span style="color: var(--text-dim); font-family: 'IBM Plex Mono', monospace; font-size: 11px;">${entry.time}</span>
+              </div>
+              <div style="color: var(--text-muted); margin-top: 2px;">${entry.detail || ''}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    clearBtn.onclick = () => {
+      scanHistory = [];
+      updateStats();
+      renderHistory();
+    };
+
+    exportBtn.onclick = () => {
+      if (scanHistory.length === 0) return;
+      const header = "id,status,detail,faces_count,time,timestamp";
+      const rows = scanHistory.map(s => [s.id, s.status, `"${(s.detail || '').replace(/"/g, '""')}"`, s.faceCount, s.time, s.timestamp].join(","));
+      const csv = [header, ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `facemask-audit-log-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    };
+
+    // Snapshot Evidence Downloader
+    snapshotBtn.onclick = () => {
+      const c = document.createElement("canvas");
+      const w = video.videoWidth || (stillImg.naturalWidth || 640);
+      const h = video.videoHeight || (stillImg.naturalHeight || 480);
+      c.width = w;
+      c.height = h;
+      const snapCtx = c.getContext("2d");
+
+      if (armed && video.videoWidth > 0) {
+        snapCtx.translate(w, 0);
+        snapCtx.scale(-1, 1);
+        snapCtx.drawImage(video, 0, 0, w, h);
+        snapCtx.setTransform(1, 0, 0, 1, 0, 0);
+      } else if (stillImg.src) {
+        snapCtx.drawImage(stillImg, 0, 0, w, h);
+      }
+
+      // Draw bounding box overlays
+      lastFaces.forEach(f => {
+        const box = f.box || {};
+        const color = f.status === "MASK" ? "#00E676" : (f.status === "NO_MASK" ? "#FF1744" : "#FFD600");
+        const x = box.x * w;
+        const y = box.y * h;
+        const bw = box.w * w;
+        const bh = box.h * h;
+
+        snapCtx.strokeStyle = color;
+        snapCtx.lineWidth = 4;
+        snapCtx.strokeRect(x, y, bw, bh);
+
+        snapCtx.fillStyle = color;
+        snapCtx.fillRect(x, Math.max(0, y - 28), bw, 28);
+        snapCtx.fillStyle = "#000000";
+        snapCtx.font = "bold 16px sans-serif";
+        snapCtx.fillText(`${f.status} (${Math.round(f.confidence * 100)}%)`, x + 6, Math.max(20, y - 8));
+      });
+
+      // Watermark
+      snapCtx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      snapCtx.fillRect(0, h - 30, w, 30);
+      snapCtx.fillStyle = "#FFFFFF";
+      snapCtx.font = "12px monospace";
+      snapCtx.fillText(`FaceMask AI Screening Evidence Log | ${new Date().toISOString()}`, 12, h - 10);
+
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png");
+      a.download = `facemask-evidence-${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    };
+
+    // Keyboard Shortcuts Listener
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT") return;
+      const key = e.key.toLowerCase();
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!scanBtn.disabled) runScan();
+      } else if (key === "c") {
+        armBtn.click();
+      } else if (key === "l") {
+        if (!autoScanBtn.disabled) autoScanBtn.click();
+      } else if (key === "u") {
+        uploadBtn.click();
+      } else if (key === "s") {
+        if (!snapshotBtn.disabled) snapshotBtn.click();
+      } else if (key === "d") {
+        toggleTheme();
+      } else if (key === "o") {
+        toggleSettingsBtn.click();
+      } else if (key === "?") {
+        shortcutsModal.classList.toggle("open");
+      }
+    });
+  </script>
+</body>
+</html>

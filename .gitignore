@@ -1,0 +1,45 @@
+# Virtual Environment
+venv/
+env/
+.venv/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.egg-info/
+
+# Model Weights (use Git LFS for these)
+*.h5
+*.keras
+*.tflite
+*.onnx
+
+# Dataset (large files)
+dataset/with_mask/
+dataset/without_mask/
+*.archive
+
+# Results & Logs
+results/
+logs/
+training_history.json
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Environment & Secrets
+.env
+.env.*
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Docker
+*.tar
